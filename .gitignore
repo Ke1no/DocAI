@@ -1,23 +1,37 @@
-.env
-.env.*
+# Environment and project data
+.env*
 !.env.example
-!**/.env.example
-node_modules/
-.next/
-dist/
-build/
-.gradle/
-.kotlin/
-local.properties
-.idea/
+.data/
+uploads/
+*.pdf
+*.db
+*.db-*
+*.sqlite*
+*.pem
+*.key
+*.keystore
+*.p12
+
+# Python
 .venv/
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.coverage
+
+# Node and Next.js
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+next-env.d.ts
 *.tsbuildinfo
+.vercel/
+
+# Local tools
 *.log
-*.db
-*.db-shm
-*.db-wal
-*.jks
-*.keystore
 .DS_Store
+.idea/
+.vscode/

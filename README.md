@@ -1,85 +1,69 @@
 # DocAI
 
-### From documents to traceable answers
+[![Verify DocAI](https://github.com/Ke1no/DocAI/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/Ke1no/DocAI/actions/workflows/verify.yml)
 
-Upload a document, ask a question, and inspect the source behind the response. This full-stack document Q&A project includes a working local retrieval workflow and integration boundaries for a future RAG agent.
+**Search a PDF, ask a question, and check the answer on the original page.** DocAI lets you compare keyword, semantic and hybrid search over the same files. A document agent returns cited answers. A separate MCP tool searches the public web.
 
-**Next.js · React · TypeScript · FastAPI · LangChain text splitting · SQLite · SSE**
+[Run locally](#run-locally) · [Demo](docs/SHOWCASE.md) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Integrations](docs/INTEGRATIONS.md)
 
-[Run locally](#run) · [Integration boundaries](docs/INTEGRATIONS.md) · [Development roadmap](docs/NEXT_STEPS.md)
+![DocAI finds a project deadline on page one of a two-page PDF](docs/assets/docai-evidence.jpg)
 
-![DocAI retrieval result with a source citation](docs/assets/docai-evidence.jpg)
+*The local app running a BM25 search on a synthetic PDF. The demo uses test vectors during indexing. BM25 ranks the passages using their text.*
 
-*Actual browser capture: a sample document was uploaded, selected and queried. The response quotes matching source text and includes a citation.*
+## How it works
 
-## Engineering highlights
+- **Ingest** — FastAPI checks each PDF. LangChain loads text by page, splits it into overlapping passages and stores the text, page numbers and OpenAI embeddings in SQLite.
+- **Retrieve** — Choose keyword search (BM25), dense search (cosine similarity) or hybrid search (reciprocal rank fusion). Each result links to its source page.
+- **Ask** — CopilotKit connects the Next.js UI to a Google ADK agent over AG-UI. Its retrieval tool labels the evidence `[D1]`, `[D2]` and so on. Expand a citation to inspect the passage and open the PDF.
+- **Look up public information** — Discover or call the `search_web` tool through MCP over stdio. The web tab accepts a separate public query and uses SerpApi.
 
-- Upload, list and delete UTF-8 text or Markdown documents with a 1 MiB upload limit.
-- Split text into chunks and persist documents in SQLite under browser-session namespaces.
-- Retrieve matching excerpts and stream text plus citation state through an AG-UI-shaped SSE subset.
-- Next.js Route Handlers proxy the Python service and reject mismatched browser origins.
-- Integration checks cover document lifecycle, citations, namespace isolation and origin rejection.
+## Run locally
 
-## Architecture
+Use **Python 3.12**, **Node.js 24** and npm. Run the commands from the repository root. The examples use PowerShell.
 
-```mermaid
-flowchart TD
-  UI[Next.js interface] --> API[Route Handlers]
-  API --> Agent[FastAPI retrieval service]
-  Agent --> Split[LangChain text splitting]
-  Split --> DB[SQLite documents and chunks]
-  Agent --> Retrieve[Keyword retrieval]
-  DB --> Retrieve
-  Retrieve --> SSE[SSE excerpts and citations]
-  SSE --> UI
-```
-
-## Current scope
-
-| Working local demo | Next milestones |
-| --- | --- |
-| Document ingestion and persistent local storage | Embeddings and Pinecone retrieval |
-| Keyword retrieval with excerpts and citations | Model-generated answers and ADK orchestration |
-| Streaming UI and session namespaces | CopilotKit runtime, MCP tools and web search |
-
-**Status: runnable retrieval scaffold, in active development.** Local mode is extractive: it quotes source text, makes no model calls and requires no API key. Session namespaces are not account authentication. [Screenshot reproduction](docs/SHOWCASE.md).
-
-## Run
-Python 3.12+, Node 22.12+.
-
-```sh
-cd agent
-python -m venv .venv
-source .venv/bin/activate
-# Windows PowerShell instead: .venv\Scripts\Activate.ps1
-python -m pip install -r requirements.lock.txt
-python -m uvicorn document_ai.app:app --host 127.0.0.1 --port 8000
-```
-
-In a second terminal:
-```sh
-cd frontend
+```powershell
+git clone https://github.com/Ke1no/DocAI.git
+Set-Location DocAI
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r api/requirements.txt
 npm ci
+Copy-Item .env.example .env.local
+.\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_hex(32)); print(secrets.token_hex(32))"
+```
+
+On macOS or Linux, use `python3.12 -m venv .venv`, replace `.\.venv\Scripts\python.exe` with `.venv/bin/python`, and use `cp .env.example .env.local` for a fresh checkout.
+
+In `.env.local`, paste the two generated values into `AUTH_SECRET` and `AGENT_SERVICE_TOKEN`, one per setting. Set `OPENAI_API_KEY` for indexing and model requests. Choose an available tool-calling model for `OPENAI_MODEL` and an embedding model for `OPENAI_EMBEDDING_MODEL`. Add `SERPAPI_KEY` only for live web searches. See the [configuration guide](docs/INTEGRATIONS.md) for details.
+
+Start FastAPI in the first terminal.
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn api.main:app --host 127.0.0.1 --port 8000
+```
+
+Start Next.js in a second terminal in the same directory.
+
+```powershell
 npm run dev
 ```
 
-Open http://localhost:3000 and upload `examples/project-notes.txt`. Ask `When is the deadline?`.
-Next.js forwards through its own API routes to the local Python service. `AGENT_BASE_URL` is server-only; `.env.local` may override it. When running behind a reverse proxy, set the server-only `APP_ORIGIN` to the exact browser-facing origin (for example, `https://documents.example.com`); other origins remain rejected.
+Open [DocAI on port 3001](http://127.0.0.1:3001) using the exact configured origin. Check [API health](http://127.0.0.1:8000/health) if the document list fails to load.
 
-## Next integrations
-`agent/document_ai/integrations` contains optional ADK/Pinecone/MCP integration entry points. See [integration boundaries](docs/INTEGRATIONS.md). Google ADK orchestration, dense/vector and hybrid retrieval, CopilotKit runtime, full AG-UI input compatibility, external MCP tools, web search and model generation are **not connected or live-tested**.
-Model IDs are configurable; choose a supported model when implementing the generation adapter.
+Upload a text PDF, click **Index**, then select the file when its status becomes **ready**. Try **Search passages** before **Ask the agent**. Indexing calls the embedding provider even if you plan to search with BM25. Cloud API usage can incur charges.
 
-This is a local, single-machine development demo. Namespace separation is not account authentication. Do not expose the Python port or deploy private documents until authentication, authorization, quotas and retention controls are implemented.
+## Verify without provider keys
 
-## Validation
-Verified locally: frontend production build; five Python test cases; end-to-end HTTP checks through Next.js for upload, retrieval, citation streaming, session isolation, deletion and browser-origin rejection. External integrations were not exercised.
+Install the dependencies above. The tests use temporary databases, generated PDFs, deterministic embeddings and a local HTTP stand-in for the frontend proxy. They exercise the retrieval tool and its citations without asking a live model for an answer.
 
-```sh
-cd agent
-python -m unittest discover -s tests -v
-cd ../frontend
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+npm run typecheck
 npm run build
+node --test tests/proxy.test.mjs
 ```
 
-See [development roadmap](docs/NEXT_STEPS.md) and [architecture](docs/ARCHITECTURE.md).
+## Scope
+
+This is a local research app. Browser sessions separate documents. Files and SQLite databases live in `.data/` by default. Each question starts a new thread. Scanned pages require OCR before upload, the keyword tokenizer targets Latin letters and digits, and the agent is instructed to answer in English. See [current limits and next steps](docs/NEXT_STEPS.md) before public deployment.
+
+The [earlier TXT and Markdown demo](https://github.com/Ke1no/DocAI/tree/3de4029799049388660c948869178a2240930eef) remains available with its original setup and tests. This version uses a new PDF workflow and a separate data format.

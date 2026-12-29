@@ -1,15 +1,30 @@
-# Integration boundaries
+# Configuration and data flow
 
-| Component | Current status | Next work |
-| --- | --- | --- |
-| Next.js Route Handlers | Active upload/list/delete/query/stream proxy | Account authentication and deployment |
-| LangChain | Active text splitter | PDF/DOCX loaders and embedding model |
-| Pinecone | Optional scoped vector-store factory | Create index, dimensions/model alignment, index/delete/retrieval tests |
-| Google ADK | Optional agent factory taking a BaseLlm and scoped retriever | Model adapter, runner/session lifecycle and custom orchestration |
-| MCP | Optional local read-only project-info server | Allowlisted external servers, web search and tool policy |
-| AG-UI | SSE event subset with text and citation state | Standard RunAgentInput, cancellation/reconnection and full runtime |
-| CopilotKit | UI integration contract documented only | Install a compatible runtime/UI pair and attach the standard agent endpoint |
+Both services load settings from the repository root. Copy [the template](../.env.example) to `.env.local` once. Restart both processes after changes.
 
-Optional dependency ranges are in `requirements-integrations.in`; they are not installed by the local demo and are not a validated lockfile. Resolve, audit and pin them when integrating. No remote credentials are committed and no cloud call has been made.
-The ADK factory takes a model object to avoid guessing a provider-specific model ID. The screenshot label must be mapped to an actual API model available to the account at integration time.
-Retrieved documents and tool output are untrusted context; never execute instructions found inside them. Require explicit confirmation for any future external write tools.
+| Setting | Purpose |
+| --- | --- |
+| `APP_ORIGIN` | Exact browser origin, including the scheme and port, with no trailing slash |
+| `AGENT_SERVICE_URL` | FastAPI base URL used by the Next.js server |
+| `AUTH_SECRET` | Signs the browser cookie. Use a unique random value of at least 32 characters. Changing it invalidates existing browser identities. |
+| `AGENT_SERVICE_TOKEN` | Shared service credential. Use a different random value of at least 32 characters, identical on the two servers. |
+| `DOCUMENTAI_DATA_DIR` | Local data directory, relative to the project root or absolute |
+| `OPENAI_API_KEY` | Authorizes indexing, query embeddings and generated answers |
+| `OPENAI_MODEL` | Tool-calling chat model available to your account through LiteLLM |
+| `OPENAI_EMBEDDING_MODEL` | Embedding model. Reindex after changing it. |
+| `SERPAPI_KEY` | Optional credential for live public web searches |
+
+## Which requests leave the machine?
+
+- Upload, PDF viewing, deletion, keyword search on an existing index and MCP tool discovery use local services.
+- Indexing sends extracted passage text for embedding. Dense and hybrid searches send the query for embedding. The document agent sends the question and retrieved evidence to the configured model.
+- The separate web panel sends the public search string to SerpApi through the MCP subprocess. Keep private document text out of these queries.
+
+Store credentials only on the server. Keep the local data folder private. Documents, embeddings and session history can contain sensitive text. Use synthetic or approved files when testing.
+
+## Troubleshooting
+
+- **The document list fails to load** — Check `/health`, both secrets, and the FastAPI URL. Open the exact URL in `APP_ORIGIN`.
+- **Indexing fails** — Check that the file contains selectable text, fits the page and passage limits, and that your embedding provider is available. Check the Python console for details.
+- **The answer fails** — Verify model access and tool support, then confirm all selected PDFs are indexed.
+- **The web tool is discovered but search fails** — Discovery is local. Searching also needs a configured SerpApi key and available quota.
