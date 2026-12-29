@@ -37,3 +37,9 @@ flowchart TD
 Each ranking contributes `1 / (60 + rank)` to a matching passage, with ranks starting at one. Hybrid retrieval adds the contributions and sorts by the total. Search returns at most five passages. Scores describe rank, with no calibrated probability of correctness.
 
 The agent calls the same retriever, assigns a citation ID to each result and exposes the passages to the browser through agent state. The user can compare each claim with the original PDF. The web search panel runs independently and sends only its own query to the MCP tool.
+
+## Storage and session boundaries
+
+A signed browser cookie identifies a workspace for seven days. Losing the cookie can leave documents on disk that the browser can no longer open. By default, files and SQLite databases live in `.data/`. Deleting a PDF removes the file and its passages. Previously retrieved text can remain in agent sessions.
+
+Each question starts a new thread. The agent answers in English. Keyword search recognizes ASCII letters, digits and hyphenated terms. Scanned PDFs need OCR before indexing. See [configuration and data flow](INTEGRATIONS.md) for the requests sent to external services.

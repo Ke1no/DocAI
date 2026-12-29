@@ -223,7 +223,7 @@ def search(
 ):
     if mode != "dense":
         raise HTTPException(
-            400, "Lesson 47 supports dense retrieval only."
+            400, "This retriever supports dense search only."
         )
 
     rows = selected_chunks(owner, document_ids)
